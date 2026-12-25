@@ -138,45 +138,43 @@ enum MediaResolver {
 
     // MARK: X / Twitter
 
-    /// Works as of 10/21/26. If X downloads break, this endpoint or its token changed; check cobalt's
-    /// api/src/processing/services/twitter.js for the current approach.
-    /// Same trick cobalt uses as a fallback: X's public embed ("syndication") endpoint returns
-    /// a post's media with no login, given a token derived from the post id.
+    /// Works as of 12/25/26. X's own embed ("syndication") endpoint, used before this, started answering
+    /// 403 for every post around 12/18/26. FxTwitter's public API (docs.fxembed.com) returns the same
+    /// media with no login; only the post id goes to it, the files still come from X's servers.
+    /// If this breaks, api.vxtwitter.com/Twitter/status/ID is a similar service.
     private static func resolveX(_ url: URL) async throws -> [ResolvedMedia] {
         guard let match = url.path().firstMatch(of: /status(?:es)?\/(\d+)/) else { throw ResolveError.noMedia }
         let id = String(match.1)
 
-        var components = URLComponents(string: "https://cdn.syndication.twimg.com/tweet-result")!
-        components.queryItems = [
-            URLQueryItem(name: "id", value: id),
-            URLQueryItem(name: "lang", value: "en"),
-            URLQueryItem(name: "token", value: syndicationToken(id)),
-        ]
-        var request = URLRequest(url: components.url!)
-        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", forHTTPHeaderField: "User-Agent")
+        var request = URLRequest(url: URL(string: "https://api.fxtwitter.com/status/\(id)")!)
+        request.setValue("Bento/1.0", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard code == 200 else { throw ResolveError.http(code) }
+        switch code {
+        case 200: break
+        case 401: throw ResolveError.blocked("That post is from a private account.")
+        case 404: throw ResolveError.blocked("Couldn't find that post. It may be deleted or private.")
+        default: throw ResolveError.http(code)
+        }
 
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        let user = ((json["user"] as? [String: Any])?["screen_name"] as? String) ?? "x"
-        let details = (json["mediaDetails"] as? [[String: Any]]) ?? []
+        let post = json["tweet"] as? [String: Any] ?? [:]
+        let user = ((post["author"] as? [String: Any])?["screen_name"] as? String) ?? "x"
+        let items = ((post["media"] as? [String: Any])?["all"] as? [[String: Any]]) ?? []
 
-        let media: [ResolvedMedia] = details.enumerated().compactMap { index, m in
-            let suffix = details.count > 1 ? "-\(index + 1)" : ""
+        let media: [ResolvedMedia] = items.enumerated().compactMap { index, m in
+            let suffix = items.count > 1 ? "-\(index + 1)" : ""
             switch m["type"] as? String {
-            case "video", "animated_gif":
-                let variants = ((m["video_info"] as? [String: Any])?["variants"] as? [[String: Any]]) ?? []
-                let best = variants
-                    .filter { ($0["content_type"] as? String) == "video/mp4" }
+            case "video", "gif":
+                let best = (m["formats"] as? [[String: Any]] ?? [])
+                    .filter { ($0["container"] as? String) == "mp4" }
                     .max { ($0["bitrate"] as? Double ?? 0) < ($1["bitrate"] as? Double ?? 0) }
-                guard let s = best?["url"] as? String, let u = URL(string: s) else { return nil }
-                let kind: ResolvedMedia.Kind = m["type"] as? String == "animated_gif" ? .gif : .video
+                guard let s = (best?["url"] ?? m["url"]) as? String, let u = URL(string: s) else { return nil }
+                let kind: ResolvedMedia.Kind = m["type"] as? String == "gif" ? .gif : .video
                 return ResolvedMedia(url: u, kind: kind, filename: "\(user)-\(id)\(suffix).mp4")
             case "photo":
-                guard let s = m["media_url_https"] as? String,
-                      var c = URLComponents(string: s) else { return nil }
-                let ext = (s as NSString).pathExtension.isEmpty ? "jpg" : (s as NSString).pathExtension
+                guard let s = m["url"] as? String, var c = URLComponents(string: s) else { return nil }
+                let ext = (c.path as NSString).pathExtension.isEmpty ? "jpg" : (c.path as NSString).pathExtension
                 c.queryItems = [URLQueryItem(name: "name", value: "orig")]
                 return c.url.map { ResolvedMedia(url: $0, kind: .photo, filename: "\(user)-\(id)\(suffix).\(ext)") }
             default:
@@ -358,27 +356,6 @@ enum MediaResolver {
     private static func safeFilename(_ s: String, fallback: String) -> String {
         let cleaned = s.replacing(/[\/\\:*?"<>|\n]+/, with: " ").trimmingCharacters(in: .whitespaces)
         return cleaned.isEmpty ? fallback : String(cleaned.prefix(80))
-    }
-
-    /// JS: ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '')
-    static func syndicationToken(_ id: String) -> String {
-        let x = (Double(id) ?? 0) / 1e15 * Double.pi
-        let digits = Array("0123456789abcdefghijklmnopqrstuvwxyz")
-        var intPart = Int(x)
-        var frac = x - Double(intPart)
-        var s = ""
-        repeat {
-            s = String(digits[intPart % 36]) + s
-            intPart /= 36
-        } while intPart > 0
-        s += "."
-        for _ in 0..<11 {
-            frac *= 36
-            let d = Int(frac)
-            s.append(digits[d])
-            frac -= Double(d)
-        }
-        return s.replacing(/(0+|\.)/, with: "")
     }
 }
 

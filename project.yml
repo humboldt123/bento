@@ -42,8 +42,7 @@ targets:
     info:
       path: Bento/Info.plist
       properties:
-        # From Config.xcconfig (gitignored)
-        NotionSecret: $(NOTION_SECRET)
+        # From Config.xcconfig (gitignored). NOTION_SECRET stays out: it would ship to every tester
         TodoDatabase: $(TODO_DB)
         DecksDatabase: $(DECKS_DB)
         CardsDatabase: $(CARDS_DB)

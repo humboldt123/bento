@@ -98,11 +98,12 @@ def push_decks(folder):
             "Order": {"number": deck.get("order", 0)}})
         counts = {"created": 0, "updated": 0}
         for i, card in enumerate(deck["cards"]):
-            data = {k: v for k, v in card.items() if k not in ("id", "kind")}
+            data = {k: v for k, v in card.items() if k not in ("id", "kind", "image")}
             counts[upsert(cards_db, card_rows, card["id"], {
                 "Name": text(label(card), "title"), "Card ID": text(card["id"]),
                 "Deck": {"select": {"name": deck["id"]}}, "Kind": {"select": {"name": card.get("kind", "flip")}},
                 "Tag": text(card.get("tag", "")), "Order": {"number": i},
+                **({"Image": {"url": card["image"]}} if card.get("image") else {}),
                 "Data": text(json.dumps(data, ensure_ascii=False, separators=(",", ":"))),
             })] += 1
         print(f"{deck['id']}: {counts['created']} created, {counts['updated']} updated")

@@ -17,6 +17,12 @@ xcodebuild -project Bento.xcodeproj -scheme Bento -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/Bento.xcarchive" \
   -allowProvisioningUpdates CURRENT_PROJECT_VERSION="$build" archive -quiet
 
+# Testers can unpack the app, so the Notion key must never be inside it
+secret=$(sed -nE 's/^NOTION_SECRET *= *([^ ]+).*/\1/p' Config.xcconfig)
+if [[ -n "$secret" ]] && grep -rqaF -- "$secret" "$out/Bento.xcarchive"; then
+  echo "The Notion key is in this build. Not uploading."; exit 1
+fi
+
 cat > "$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

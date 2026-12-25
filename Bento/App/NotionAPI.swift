@@ -1,7 +1,7 @@
 import Foundation
 
 /// Minimal Notion REST client for the app's own databases (Decks, Cards, Gym Log, Gyms).
-/// The secret and database ids come from Config.xcconfig via Info.plist.
+/// The key is pasted in Settings (NotionKey); database ids come from Config.xcconfig via Info.plist.
 struct NotionAPI {
     enum Failure: LocalizedError {
         case http(Int, String)
@@ -15,9 +15,8 @@ struct NotionAPI {
 
     private let secret: String
 
-    init?(bundle: Bundle = .main) {
-        guard let secret = bundle.object(forInfoDictionaryKey: "NotionSecret") as? String,
-              !secret.isEmpty, !secret.hasPrefix("$(") else { return nil }
+    init?() {
+        guard let secret = NotionKey.current else { return nil }
         self.secret = secret
     }
 

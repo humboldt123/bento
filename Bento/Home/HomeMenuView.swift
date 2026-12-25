@@ -48,6 +48,9 @@ struct HomeMenuView: View {
     @Environment(ExerciseStore.self) private var store
     @Environment(\.modelContext) private var modelContext
     @State private var openTool: BentoTool?
+    @State private var showSettings = false
+    /// Tasks and flashcards live in Notion, so they only show once there's a key
+    @State private var notionKey = NotionKey.current
 
     var body: some View {
         ScrollView {
@@ -58,16 +61,20 @@ struct HomeMenuView: View {
                 Button { openTool = .gym } label: { GymCard() }
                     .buttonStyle(BentoPressStyle())
 
-                HStack(alignment: .top, spacing: 14) {
-                    Button { openTool = .todo } label: { TasksCard() }
-                        .buttonStyle(BentoPressStyle())
+                if notionKey != nil {
+                    HStack(alignment: .top, spacing: 14) {
+                        Button { openTool = .todo } label: { TasksCard() }
+                            .buttonStyle(BentoPressStyle())
+                            .id(notionKey)
 
-                    VStack(spacing: 14) {
-                        Button { openTool = .flashcards } label: { FlashcardsCard() }
-                            .buttonStyle(BentoPressStyle())
-                        Button { openTool = .downloader } label: { SmallToolCard(tool: .downloader, subtitle: "paste or share") }
-                            .buttonStyle(BentoPressStyle())
+                        VStack(spacing: 14) {
+                            Button { openTool = .flashcards } label: { FlashcardsCard() }
+                                .buttonStyle(BentoPressStyle())
+                            downloaderCard
+                        }
                     }
+                } else {
+                    downloaderCard
                 }
 
                 HStack(spacing: 12) {
@@ -95,6 +102,9 @@ struct HomeMenuView: View {
             await GymSync.run(store: store, context: modelContext)
         }
         .fontDesign(.rounded)
+        .sheet(isPresented: $showSettings, onDismiss: keyChanged) {
+            SettingsView().fontDesign(.rounded).tint(.primary)
+        }
         .onChange(of: openTool) { old, new in
             // Back from the gym: send any new workouts to Notion
             if old == .gym, new == nil { Task { await GymSync.run(store: store, context: modelContext) } }
@@ -120,6 +130,22 @@ struct HomeMenuView: View {
         }
     }
 
+    private var downloaderCard: some View {
+        Button { openTool = .downloader } label: { SmallToolCard(tool: .downloader, subtitle: "paste or share") }
+            .buttonStyle(BentoPressStyle())
+    }
+
+    private func keyChanged() {
+        let key = NotionKey.current
+        guard key != notionKey else { return }
+        notionKey = key
+        guard key != nil else { return }
+        Task {
+            await DeckStore.shared.refresh()
+            await GymSync.run(store: store, context: modelContext)
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 12) {
             Image(systemName: "square.split.2x2")
@@ -133,6 +159,14 @@ struct HomeMenuView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            Spacer()
+            Button { showSettings = true } label: {
+                Image(systemName: "gearshape")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Settings")
         }
         .padding(.top, 12)
     }
@@ -257,7 +291,7 @@ private struct TasksCard: View {
 
     private func load() async {
         guard let client = NotionTodoClient() else {
-            status = "connect notion in Config.xcconfig"
+            status = "connect notion in settings"
             return
         }
         do {

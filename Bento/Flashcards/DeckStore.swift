@@ -46,7 +46,7 @@ final class DeckStore {
         guard let api = NotionAPI(),
               let decksDB = NotionAPI.database("DecksDatabase"),
               let cardsDB = NotionAPI.database("CardsDatabase") else {
-            problem = "Add the Notion secret and deck database ids to Config.xcconfig."
+            problem = "Notion isn't connected. Paste your key in Settings on the home screen."
             return
         }
         isRefreshing = true

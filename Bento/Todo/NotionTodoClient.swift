@@ -61,7 +61,7 @@ struct NotionBlock: Sendable {
     var children: [NotionBlock] = []
 }
 
-/// Talks to the Notion API for the Todo database. Credentials come from Config.xcconfig via Info.plist.
+/// Talks to the Notion API for the Todo database. The key is pasted in Settings (NotionKey).
 struct NotionTodoClient: Sendable {
     enum ClientError: LocalizedError {
         case notConfigured
@@ -70,7 +70,7 @@ struct NotionTodoClient: Sendable {
         var errorDescription: String? {
             switch self {
             case .notConfigured:
-                "Notion isn't set up. Fill in NOTION_SECRET and TODO_DB in Config.xcconfig and rebuild."
+                "Notion isn't connected. Paste your key in Settings on the home screen."
             case .http(let code, let body):
                 "Notion returned \(code): \(body.prefix(200))"
             }
@@ -82,10 +82,8 @@ struct NotionTodoClient: Sendable {
     private let secret: String
     private let databaseId: String
 
-    init?(bundle: Bundle = .main) {
-        guard let secret = bundle.object(forInfoDictionaryKey: "NotionSecret") as? String,
-              let db = bundle.object(forInfoDictionaryKey: "TodoDatabase") as? String,
-              !secret.isEmpty, !db.isEmpty, !secret.hasPrefix("$(") else { return nil }
+    init?() {
+        guard let secret = NotionKey.current, let db = NotionAPI.database("TodoDatabase") else { return nil }
         self.secret = secret
         self.databaseId = db
     }

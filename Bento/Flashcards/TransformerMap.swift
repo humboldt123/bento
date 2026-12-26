@@ -17,7 +17,7 @@ enum MapPart: Hashable {
         case .embed: "Embed"
         case .attention: "Attention"
         case .mlp: "MLP"
-        case .stream: "Residual stream"
+        case .stream: "The row (residual stream)"
         case .unembed: "Norm + Unembed"
         case .word: "Next word"
         case .translator: "Translator"
@@ -25,17 +25,17 @@ enum MapPart: Hashable {
         }
     }
 
-    /// Shape, where it comes from, stored or computed
+    /// What it does, in plain words
     var facts: String {
         switch self {
-        case .embed: "Stored. Shape: word pieces × row length. Looks up one row per word piece."
-        case .attention: "The only place a word takes from earlier words. Matrices stored, pattern (words × words) computed per prompt."
-        case .mlp: "Stored matrices: one widens the row, one narrows it back. The neurons in between are computed per prompt."
-        case .stream: "Computed per prompt. Shape: words × row length. Every block reads it and adds to it."
-        case .unembed: "Stored. Shape: word pieces × row length. Turns one row into a score for every word piece."
-        case .word: "Computed per prompt. The highest score wins here."
-        case .translator: "A matrix, row length × row length, plus a row it adds. Researchers trained one per layer, then froze it."
-        case .jacobian: "Shape: row length × row length. Averaged once per layer over many prompts, then frozen."
+        case .embed: "Stored. A table with one row of numbers for each word."
+        case .attention: "The only piece that copies from earlier words."
+        case .mlp: "Combines what's already in one word's row. Its own numbers are stored."
+        case .stream: "The row on its way down. Every block reads it and adds to it."
+        case .unembed: "Norm rescales the row. Unembed gives every word a score."
+        case .word: "The word with the highest score."
+        case .translator: "Trained once for each depth so the last box gives the model's final prediction, then kept."
+        case .jacobian: "Each box: how far one end number moves per +1 to one number here. Averaged once per layer over many prompts, then frozen."
         }
     }
 }
@@ -63,10 +63,14 @@ struct TransformerMap: View {
     var word: String?
     /// Two earlier words of the prompt, whose streams attention reads
     var earlier = ["planet", "sun"]
+    /// The word whose stream the blocks are drawn beside
+    var reader = "is"
     /// A concept swapped at every word, over the middle layers
     var swap: String?
     /// Stops marked on the stream
     var marks: [Int] = []
+    /// The blocks being talked about, 0...7 (nil: all of them)
+    var blocks: Set<Int>?
     /// Shapes only, for small copies
     var bare = false
 
@@ -82,15 +86,29 @@ struct TransformerMap: View {
     /// Left edge of what's free beside the blocks
     static let blocksEnd: CGFloat = 148
 
+    /// A small copy that shows where something is, without labels
+    @MainActor static func mini(_ lit: Set<MapPart>, focus: MapPart? = nil, marks: [Int] = [], blocks: Set<Int>? = nil) -> some View {
+        TransformerMap(lit: lit, focus: focus, marks: marks, blocks: blocks, bare: true)
+            .frame(width: size.width * 0.42, height: size.height * 0.42, alignment: .leading)
+            .frame(width: 66, alignment: .leading)
+            .clipped()
+    }
+
     /// Block rows: the first covers everything up to the first stop
-    private static var blocks: [CGFloat] { [70] + (0..<7).map { stopY($0) + 19 } }
+    private static var blockYs: [CGFloat] { [70] + (0..<7).map { stopY($0) + 19 } }
+
+    /// Whether a signal this far down is at an MLP rather than at attention
+    static func inMLP(at progress: Double) -> Bool {
+        let y = 44 + (unembed.minY - 44) * progress
+        return y >= blockYs.min { abs($0 - y) < abs($1 - y) }!
+    }
 
     static func part(at p: CGPoint, box: MapPart?) -> MapPart? {
         if let box, detourBoxRect.insetBy(dx: -10, dy: -10).contains(p) { return box }
         if p.y < 48, p.x < 116 { return .embed }
         if p.y > 404, p.x < 136 { return .word }
         if p.y > 366, p.x < 136 { return .unembed }
-        if (98..<160).contains(p.x), let y = blocks.min(by: { abs($0 - p.y) < abs($1 - p.y) }) {
+        if (98..<160).contains(p.x), let y = blockYs.min(by: { abs($0 - p.y) < abs($1 - p.y) }) {
             return p.y < y ? .attention : .mlp
         }
         return p.x < 98 ? .stream : nil
@@ -120,12 +138,12 @@ struct TransformerMap: View {
             chip(ctx, word, at: CGPoint(x: wx, y: 11), color: .secondary, size: 9.5)
             line(ctx, [CGPoint(x: wx, y: 44), CGPoint(x: wx, y: end - 6)], .mapLive, 4, 0.22)
         }
-        chip(ctx, "is", at: CGPoint(x: x, y: 11), color: .primary)
+        chip(ctx, reader, at: CGPoint(x: x, y: 11), color: .primary)
 
         // Blocks: attention reads this stream and the earlier ones, then adds. The MLP reads the result, then adds
-        for y in Self.blocks {
+        for (i, y) in Self.blockYs.enumerated() {
             let skipped = leaves.map { y > $0 } ?? false
-            let fade = skipped || y > reached ? 0.3 : 1.0
+            let fade = skipped || y > reached || blocks?.contains(i) == false ? 0.3 : 1.0
             for (part, cy, label) in [(MapPart.attention, y - 8.5, "attn"), (.mlp, y + 8.5, "MLP")] {
                 let r = CGRect(x: 104, y: cy - 7.5, width: 44, height: 15)
                 let shape = Path(roundedRect: r, cornerRadius: 4.5)

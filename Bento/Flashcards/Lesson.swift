@@ -12,12 +12,14 @@ struct Lesson: Identifiable {
     let symbol: String
 
     @MainActor static let all = [
+        Lesson(id: "model", title: "How does it pick a word?", subtitle: "Inside a language model", symbol: "text.cursor"),
         Lesson(id: "lenses", title: "What's it thinking?", subtitle: "Reading a model partway through", symbol: "eyeglasses"),
         Lesson(id: "quantum-spread", title: "Where is the electron?", subtitle: "Average position and spread", symbol: "atom"),
     ]
 
     @MainActor @ViewBuilder var view: some View {
         switch id {
+        case "model": ModelLessonView()
         case "lenses": LensLessonView()
         case "quantum-spread": QuantumLessonView()
         default: EmptyView()

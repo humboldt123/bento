@@ -357,7 +357,7 @@ struct QuantumLessonView: View {
             recap("Expectation value $⟨x⟩$", "Average position: position times chance, added over the box.", QuantumInk.average)
             recap("Uncertainty $Δx$", "Spread: the square root of $⟨x²⟩ − ⟨x⟩²$.", QuantumInk.spread)
             recap("Up next", "The lopsided state changes with time, so its $⟨x⟩$ moves. That leads to momentum.", .primary)
-            Link("Where this comes from: Greensite, section 4.4",
+            Link("Greensite, section 4.4",
                  destination: URL(string: "https://stanford.edu/~oas/SI/QM/papers/QMGreensite.pdf")!)
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()

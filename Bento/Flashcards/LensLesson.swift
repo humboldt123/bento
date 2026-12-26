@@ -452,7 +452,7 @@ struct LensLessonView: View {
                     Text(line).foregroundStyle(.secondary)
                 }
             }
-            Link("Real readouts from Gurnee et al. 2026", destination: URL(string: "https://arxiv.org/abs/2607.15495")!)
+            Link("Gurnee et al. 2026", destination: URL(string: "https://arxiv.org/abs/2607.15495")!)
                 .font(.caption).foregroundStyle(.secondary)
             Spacer()
             if due > 0 { Button("Do the \(due) flashcards for this") { reviewing = true }.buttonStyle(BentoButtonStyle()) }

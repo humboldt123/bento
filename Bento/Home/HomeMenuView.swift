@@ -11,7 +11,7 @@ enum BentoTool: String, CaseIterable, Identifiable {
         switch self {
         case .gym: "da gym"
         case .todo: "tasks"
-        case .flashcards: "flashcards"
+        case .flashcards: "learn"
         case .downloader: "downloader"
         case .files: "files"
         case .paint: "paint"

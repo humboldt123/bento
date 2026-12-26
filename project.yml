@@ -25,6 +25,8 @@ targets:
       - path: Bento/Paint
       - path: Bento/Shared
       - path: Bento/Assets.xcassets
+      - path: Bento/Resources/Fonts  # KaTeX's, so native math matches the cards
+        buildPhase: resources
       - path: Bento/Resources/exercises.json
         optional: true  # Lyfta-derived, kept out of git
         buildPhase: resources
@@ -59,6 +61,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UIAppFonts: [KaTeX_Main-Regular.ttf, KaTeX_Math-Italic.ttf, KaTeX_Size1-Regular.ttf, KaTeX_Size2-Regular.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # Documents (incl. Downloads) shows up in the Files app
         UIFileSharingEnabled: true

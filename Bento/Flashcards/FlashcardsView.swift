@@ -4,6 +4,7 @@ struct FlashcardsView: View {
     private let progress = StudyProgress.shared
     private let store = DeckStore.shared
     @State private var reel: [Flashcard]?
+    @State private var lesson: Lesson?
 
     var body: some View {
         NavigationStack {
@@ -15,6 +16,11 @@ struct FlashcardsView: View {
                         Label("Scroll the reel", systemImage: "rectangle.portrait.on.rectangle.portrait.angled")
                     }
                     .buttonStyle(BentoButtonStyle())
+
+                    ForEach(Lesson.all) { l in
+                        Button { lesson = l } label: { LessonCard(lesson: l) }
+                            .buttonStyle(BentoPressStyle())
+                    }
 
                     if store.decks.isEmpty {
                         VStack(spacing: 8) {
@@ -42,7 +48,8 @@ struct FlashcardsView: View {
                 .padding(20)
             }
             .background(Color.bentoPaper.ignoresSafeArea())
-            .navigationTitle("flashcards")
+            .navigationTitle("learn")
+            .fullScreenCover(item: $lesson) { $0.view }
             .fullScreenCover(isPresented: Binding(get: { reel != nil }, set: { if !$0 { reel = nil } })) {
                 ReelView(title: "All decks", decks: store.decks)
             }
